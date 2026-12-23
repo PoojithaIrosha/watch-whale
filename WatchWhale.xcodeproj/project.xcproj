@@ -11,12 +11,14 @@
     ],
   },
   "files": [
+    { "path": "DockerKit" },
     { "kind": "folder", "path": "WatchWhale", "target-membership": [ "WatchWhale" ] },
     { "kind": "folder", "path": "WatchWhaleTests", "target-membership": [ "WatchWhaleTests" ] },
     { "kind": "folder", "path": "WatchWhaleUITests", "target-membership": [ "WatchWhaleUITests" ] },
     { "kind": "folder", "path": "WatchWhale Watch App", "target-membership": [ "WatchWhale Watch App" ] },
     { "kind": "folder", "path": "WatchWhale Watch AppTests", "target-membership": [ "WatchWhale Watch AppTests" ] },
     { "kind": "folder", "path": "WatchWhale Watch AppUITests", "target-membership": [ "WatchWhale Watch AppUITests" ] },
+    { "kind": "group", "name": "Frameworks" },
     {
       "kind": "group",
       "name": "Products",
@@ -48,6 +50,12 @@
           "name": "Embed Watch Content",
           "bundle-base-path": "build-products-directory",
           "relative-path": "$(CONTENTS_FOLDER_PATH)/Watch",
+        },
+      ],
+      "package-product-members": [
+        {
+          "product-name": "DockerKit",
+          "build-phase": { "build-phase": "frameworks" },
         },
       ],
       "build-settings": {
@@ -158,6 +166,12 @@
         "compile-sources",
         "frameworks",
         "resources",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "DockerKit",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
