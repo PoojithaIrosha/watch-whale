@@ -6,14 +6,18 @@
 //
 
 import SwiftUI
+import DockerKit
 
 struct ContentView: View {
     var body: some View {
-        HStack {
-            Image(systemName: "star")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, WatchWhale!")
+        VStack {
+            HStack {
+                Image(systemName: "star")
+                    .imageScale(.large)
+                    .foregroundStyle(.tint)
+                Text("Hello, WatchWhale!")
+            }
+            Text((try? DebugEnvironment.make())?.name ?? "Setup failed")
         }
         .padding()
     }
