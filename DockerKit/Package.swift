@@ -25,7 +25,11 @@ let package = Package(
         .testTarget(
             name: "DockerKitTests",
             dependencies: ["DockerKit"],
-            resources: [.process("containers.json")],
+            resources: [
+                .process("containers.json"),
+                .process("local-ca.der"),
+                .process("other-ca.der")
+            ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),
             ],

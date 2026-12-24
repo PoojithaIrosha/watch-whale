@@ -25,6 +25,7 @@ public struct Container: Decodable, Identifiable, Sendable {
     public let command: String
     public let created: Date
     public let status: String
+    public let ports: [ContainerPort]
     
     enum CodingKeys: String, CodingKey {
         case id = "Id"
@@ -33,6 +34,7 @@ public struct Container: Decodable, Identifiable, Sendable {
         case image = "Image"
         case imageId = "ImageID"
         case command = "Command"
+        case ports = "Ports"
         case created = "Created"
         case status = "Status"
     }
@@ -52,9 +54,9 @@ public struct Container: Decodable, Identifiable, Sendable {
 }
 
 public struct ContainerPort: Decodable, Sendable {
-    public let ip: String
+    public let ip: String?
     public let privatePort: Int
-    public let publicPort: Int
+    public let publicPort: Int?
     public let type: String
     
     enum CodingKeys: String, CodingKey {
