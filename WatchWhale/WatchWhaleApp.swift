@@ -9,9 +9,15 @@ import SwiftUI
 
 @main
 struct WatchWhaleApp: App {
+    private let responder = MacAddressResponder.shared
+
+    init() {
+        responder.start()
+    }
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(responder: responder)
         }
     }
 }

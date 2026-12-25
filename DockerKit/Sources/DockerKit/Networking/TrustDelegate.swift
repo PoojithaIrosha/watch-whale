@@ -10,9 +10,11 @@ import Security
 
 final class TrustDelegate: NSObject, URLSessionDelegate {
     let policy: TrustPolicy
+    let serverName: String?
     
-    init(policy: TrustPolicy) {
+    init(policy: TrustPolicy, serverName: String?) {
         self.policy = policy
+        self.serverName = serverName
     }
     
     static func certificate(from data: Data) -> SecCertificate? {
@@ -28,7 +30,9 @@ final class TrustDelegate: NSObject, URLSessionDelegate {
         case .system:
             return (.performDefaultHandling, nil)
         case .pinned(let data):
-            guard let ca = Self.certificate(from: data),
+            guard let serverName,
+                              let ca = Self.certificate(from: data),
+                              SecTrustSetPolicies(serverTrust, SecPolicyCreateSSL(true, serverName as CFString)) == errSecSuccess,
                               SecTrustSetAnchorCertificates(serverTrust, [ca] as CFArray) == errSecSuccess,
                               SecTrustSetAnchorCertificatesOnly(serverTrust, true) == errSecSuccess,
                               SecTrustEvaluateWithError(serverTrust, nil) else {

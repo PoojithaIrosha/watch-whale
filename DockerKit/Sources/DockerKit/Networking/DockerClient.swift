@@ -7,31 +7,6 @@
 
 import Foundation
 
-public enum DockerClientError: Error, Equatable {
-    case notSupported
-    case unauthorized
-    case unexpectedStatus(Int)
-    case invalidResponse
-}
-
-extension DockerEnvironment {
-    func containersRequest() throws -> URLRequest {
-        let url = url.appending(path: "containers/json")
-            .appending(queryItems: [URLQueryItem(name: "all", value: "true")])
-        
-        var request = URLRequest(url: url)
-        
-        switch credential {
-        case .bearer(let token):
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        case .basic, .clientCertificate:
-            throw DockerClientError.notSupported
-        }
-
-        return request
-    }
-}
-
 public struct DockerClient: Sendable {
     
     private let environment: DockerEnvironment
@@ -45,7 +20,7 @@ public struct DockerClient: Sendable {
         
         self.session = URLSession(
             configuration: configuration,
-            delegate: TrustDelegate(policy: environment.trust),
+            delegate: TrustDelegate(policy: environment.trust, serverName: environment.serverName),
             delegateQueue: nil
         )
     }

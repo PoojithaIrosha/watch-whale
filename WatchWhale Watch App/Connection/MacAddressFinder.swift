@@ -1,0 +1,62 @@
+import Foundation
+import WatchConnectivity
+
+final class MacAddressFinder: NSObject, WCSessionDelegate {
+    private static let savedAddressKey = "macAddress"
+    private var pending: [UUID: CheckedContinuation<String?, Never>] = [:]
+    private var activation: CheckedContinuation<Void, Never>?
+
+    func candidates(for host: String) async -> [String] {
+        guard host.hasSuffix(".local") else { return [host] }
+        if let address = await askPhone(for: host) {
+            UserDefaults.standard.set(address, forKey: Self.savedAddressKey)
+            return [address]
+        }
+        return [UserDefaults.standard.string(forKey: Self.savedAddressKey), host].compactMap { $0 }
+    }
+
+    private func askPhone(for host: String) async -> String? {
+        await activate()
+        for _ in 0..<10 where !WCSession.default.isReachable {
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        guard WCSession.default.isReachable else { return nil }
+
+        let id = UUID()
+        return await withCheckedContinuation { continuation in
+            pending[id] = continuation
+            WCSession.default.sendMessage(["host": host]) { @Sendable reply in
+                let address = reply["address"] as? String
+                Task { @MainActor in self.finish(id, with: address) }
+            } errorHandler: { @Sendable _ in
+                Task { @MainActor in self.finish(id, with: nil) }
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(8))
+                finish(id, with: nil)
+            }
+        }
+    }
+
+    private func finish(_ id: UUID, with address: String?) {
+        pending.removeValue(forKey: id)?.resume(returning: address)
+    }
+
+    private func activate() async {
+        let session = WCSession.default
+        guard session.activationState != .activated, activation == nil else { return }
+        session.delegate = self
+        await withCheckedContinuation { continuation in
+            activation = continuation
+            session.activate()
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState,
+                             error: Error?) {
+        Task { @MainActor in
+            self.activation?.resume()
+            self.activation = nil
+        }
+    }
+}

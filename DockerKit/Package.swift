@@ -26,9 +26,9 @@ let package = Package(
             name: "DockerKitTests",
             dependencies: ["DockerKit"],
             resources: [
-                .process("containers.json"),
-                .process("local-ca.der"),
-                .process("other-ca.der")
+                .process("Resources/containers.json"),
+                .process("Resources/local-ca.der"),
+                .process("Resources/other-ca.der")
             ],
             swiftSettings: [
                 .enableUpcomingFeature("ApproachableConcurrency"),

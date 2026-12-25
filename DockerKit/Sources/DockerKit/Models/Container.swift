@@ -7,15 +7,6 @@
 
 import Foundation
 
-public enum ContainerState: String, Decodable, Sendable {
-    case created, running, paused, restarting, removing, exited, dead, unknown
-    
-    public init(from decoder: Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        self = ContainerState(rawValue: raw) ?? .unknown
-    }
-}
-
 public struct Container: Decodable, Identifiable, Sendable {
     public let id: String
     public let names: [String]
@@ -26,6 +17,7 @@ public struct Container: Decodable, Identifiable, Sendable {
     public let created: Date
     public let status: String
     public let ports: [ContainerPort]
+    public let labels: [String: String]?
     
     enum CodingKeys: String, CodingKey {
         case id = "Id"
@@ -37,6 +29,7 @@ public struct Container: Decodable, Identifiable, Sendable {
         case ports = "Ports"
         case created = "Created"
         case status = "Status"
+        case labels = "Labels"
     }
     
     public var displayName: String {
@@ -50,19 +43,5 @@ public struct Container: Decodable, Identifiable, Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         return try decoder.decode([Container].self, from: data)
-    }
-}
-
-public struct ContainerPort: Decodable, Sendable {
-    public let ip: String?
-    public let privatePort: Int
-    public let publicPort: Int?
-    public let type: String
-    
-    enum CodingKeys: String, CodingKey {
-        case ip = "IP"
-        case privatePort = "PrivatePort"
-        case publicPort = "PublicPort"
-        case type = "Type"
     }
 }
