@@ -53,6 +53,10 @@ public final class EnvironmentStore {
         try write(envs)
     }
     
+    public func token(for environment: SavedEnvironment) throws -> String? {
+        try keychain.token(for: environment.id)
+    }
+    
     private func write(_ list: [SavedEnvironment]) throws {
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         

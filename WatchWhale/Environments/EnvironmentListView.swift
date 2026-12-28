@@ -12,12 +12,18 @@ struct EnvironmentListView: View {
     let store: EnvironmentStore
     @State private var errorMessage: String?
     @State private var isAdding = false
-
+    @State private var editing: SavedEnvironment?
+    
     var body: some View {
         NavigationStack {
             List {
                 ForEach(store.environments) { environment in
-                    EnvironmentRow(environment: environment)
+                    Button {
+                        editing = environment
+                    } label: {
+                        EnvironmentRow(environment: environment)
+                    }.foregroundStyle(Color.primary)
+                    
                 }.onDelete { offsets in
                     let selected = offsets.map { store.environments[$0] }
                     perform {
@@ -60,6 +66,8 @@ struct EnvironmentListView: View {
             }
             .sheet(isPresented: $isAdding) {
                 EnvironmentFormView(store: store)
+            }.sheet(item: $editing) { environment in
+                EnvironmentFormView(store: store, existing: environment)
             }
         }
     }

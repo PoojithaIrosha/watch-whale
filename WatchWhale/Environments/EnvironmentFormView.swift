@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 
 struct EnvironmentFormView: View {
     let store: EnvironmentStore
+    let existing: SavedEnvironment?
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
@@ -22,7 +23,18 @@ struct EnvironmentFormView: View {
     
     @State private var isTesting = false
     @State private var containerCount: Int?
-
+    @State private var savedToken = ""
+    
+    init(store: EnvironmentStore, existing: SavedEnvironment? = nil) {
+        self.store = store
+        self.existing = existing
+        
+        _name = State(initialValue: existing?.name ?? "")
+        _address = State(initialValue: existing?.url.absoluteString ?? "")
+        _certificate = State(initialValue: existing?.certificate)
+        
+    }
+    
     var body: some View {
         NavigationStack {
             Form {
@@ -76,7 +88,10 @@ struct EnvironmentFormView: View {
                 }
             }
             .disabled(isTesting)
-            .navigationTitle("New Environment")
+            .task {
+                loadToken()
+            }
+            .navigationTitle(existing == nil ? "New Environment" : "Edit Environment")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -140,7 +155,15 @@ struct EnvironmentFormView: View {
     }
 
     private var canSave: Bool {
-        !trimmedName.isEmpty && containerCount != nil
+        !trimmedName.isEmpty && (containerCount != nil || connectionUnchanged)
+    }
+    
+    private var connectionUnchanged: Bool {
+        guard let existing else { return false }
+        return (try? EnvironmentAddress.url(from: address)) == existing.url
+            && certificate == existing.certificate
+            && trimmedToken == savedToken
+            && !savedToken.isEmpty
     }
     
     private func importCertificate(_ result: Result<URL, Error>) {
@@ -159,6 +182,7 @@ struct EnvironmentFormView: View {
     
     private func makeEnvironment() throws -> SavedEnvironment {
         SavedEnvironment(
+            id: existing?.id ?? UUID(),
             name: trimmedName,
             url: try EnvironmentAddress.url(from: address),
             certificate: kind == .local ? certificate : nil
@@ -185,6 +209,16 @@ struct EnvironmentFormView: View {
             let environment = try makeEnvironment()
             try store.save(environment, token: trimmedToken)
             dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+    
+    private func loadToken() {
+        guard let existing else { return }
+        do {
+            savedToken = try store.token(for: existing) ?? ""
+            token = savedToken
         } catch {
             errorMessage = error.localizedDescription
         }
