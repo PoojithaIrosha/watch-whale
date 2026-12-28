@@ -1,0 +1,64 @@
+//
+//  EnvironmentStore.swift
+//  DockerKit
+//
+//  Created by Poojitha Irosha on 2026-12-27.
+//
+
+import Foundation
+import Observation
+import SwiftUI
+
+@MainActor
+@Observable
+public final class EnvironmentStore {
+    public private(set) var environments: [SavedEnvironment] = []
+    
+    private let fileURL: URL
+    private let keychain: KeychainStore
+    
+    public init(fileURL: URL, keychain: KeychainStore) throws {
+        self.fileURL = fileURL
+        self.keychain = keychain
+        
+        guard FileManager.default.fileExists(atPath: fileURL.path(percentEncoded: false)) else {
+            try keychain.deleteAll()
+            return
+        }
+        
+        let data = try Data(contentsOf: fileURL)
+        environments = try JSONDecoder().decode([SavedEnvironment].self, from: data)
+    }
+    
+    public func save(_ environment: SavedEnvironment, token: String) throws {
+        try keychain.save(token, for: environment.id)
+        var envs = environments
+        if let index = envs.firstIndex(where: { $0.id == environment.id }) {
+            envs[index] = environment
+        } else {
+            envs.append(environment)
+        }
+        try write(envs)
+    }
+    
+    public func delete(_ environment: SavedEnvironment) throws {
+        try keychain.deleteToken(for: environment.id)
+        let remaining = environments.filter { $0.id != environment.id }
+        try write(remaining)
+    }
+    
+    public func move(from source: IndexSet, to destination: Int) throws {
+        var envs = environments
+        envs.move(fromOffsets: source, toOffset: destination)
+        try write(envs)
+    }
+    
+    private func write(_ list: [SavedEnvironment]) throws {
+        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        
+        let data = try JSONEncoder().encode(list)
+        try data.write(to: fileURL, options: .atomic)
+        
+        environments = list
+    }
+}
