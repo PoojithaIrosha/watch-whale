@@ -25,6 +25,7 @@ public struct SavedEnvironment: Codable, Identifiable, Equatable, Sendable {
     public var name: String
     public var url: URL
     public var certificate: Data?
+    public internal(set) var tokenVersion: UUID?
     public var kind: EnvironmentKind {
         EnvironmentKind(url: url)
     }

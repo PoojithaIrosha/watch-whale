@@ -31,7 +31,8 @@ struct EnvironmentStoreTests {
         try store.save(environment, token: "secret-token")
 
         let reopened = try EnvironmentStore(fileURL: fileURL, keychain: keychain)
-        #expect(reopened.environments == [environment])
+        #expect(reopened.environments == store.environments)
+        #expect(reopened.environments.map(\.id) == [environment.id])
         #expect(try keychain.token(for: environment.id) == "secret-token")
 
         let text = try String(contentsOf: fileURL, encoding: .utf8)
@@ -46,7 +47,8 @@ struct EnvironmentStoreTests {
         environment.name = "Renamed"
         try store.save(environment, token: "new")
 
-        #expect(store.environments == [environment])
+        #expect(store.environments.map(\.id) == [environment.id])
+        #expect(store.environments.map(\.name) == ["Renamed"])
         #expect(try keychain.token(for: environment.id) == "new")
     }
 
@@ -68,5 +70,20 @@ struct EnvironmentStoreTests {
         _ = try EnvironmentStore(fileURL: fileURL, keychain: keychain)
 
         #expect(try keychain.token(for: id) == nil)
+    }
+    
+    @Test func replacingRemovesOldTokens() throws {
+        defer { try? keychain.deleteAll() }
+        let environment = try makeEnvironment()
+        let store = try EnvironmentStore(fileURL: fileURL, keychain: keychain)
+
+        try store.save(environment, token: "one")
+        let list = store.environments
+        try store.replaceAll(with: list)
+        #expect(try keychain.token(for: environment.id) == "one")
+
+        try store.save(environment, token: "two")
+        try store.replaceAll(with: list)
+        #expect(try keychain.token(for: environment.id) == nil)
     }
 }

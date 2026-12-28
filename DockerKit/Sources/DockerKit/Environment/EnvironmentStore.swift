@@ -17,6 +17,9 @@ public final class EnvironmentStore {
     private let fileURL: URL
     private let keychain: KeychainStore
     
+    @ObservationIgnored
+    public var onChange: (@MainActor ([SavedEnvironment]) -> Void)?
+    
     public init(fileURL: URL, keychain: KeychainStore) throws {
         self.fileURL = fileURL
         self.keychain = keychain
@@ -31,6 +34,16 @@ public final class EnvironmentStore {
     }
     
     public func save(_ environment: SavedEnvironment, token: String) throws {
+        var environment = environment
+        let saved = environments.first { $0.id == environment.id }
+        let oldToken = try keychain.token(for: environment.id)
+        
+        if oldToken == token, let version = saved?.tokenVersion {
+            environment.tokenVersion = version
+        } else {
+            environment.tokenVersion = UUID()
+        }
+        
         try keychain.save(token, for: environment.id)
         var envs = environments
         if let index = envs.firstIndex(where: { $0.id == environment.id }) {
@@ -64,5 +77,16 @@ public final class EnvironmentStore {
         try data.write(to: fileURL, options: .atomic)
         
         environments = list
+        onChange?(list)
+    }
+    
+    public func replaceAll(with list: [SavedEnvironment]) throws {
+        for old in environments {
+            let new = list.first { $0.id == old.id }
+            if new == nil || new?.tokenVersion != old.tokenVersion {
+                try keychain.deleteToken(for: old.id)
+            }
+        }
+        try write(list)
     }
 }

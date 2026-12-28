@@ -21,7 +21,7 @@ final class ContainerListModel {
     private(set) var state: LoadState = .loading
     
     private let makeEnvironment: @MainActor () throws -> DockerEnvironment
-    private let finder = MacAddressFinder()
+    private let finder = MacAddressFinder.shared
     private var clients: [String: DockerClient] = [:]
     
     init(makeEnvironment: @escaping @MainActor () throws -> DockerEnvironment) {

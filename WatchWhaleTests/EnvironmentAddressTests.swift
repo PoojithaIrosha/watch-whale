@@ -6,6 +6,7 @@
 //
 
 import DockerKit
+import Foundation
 import Testing
 
 struct EnvironmentAddressTests {

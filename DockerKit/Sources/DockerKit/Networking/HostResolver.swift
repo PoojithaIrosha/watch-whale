@@ -28,6 +28,7 @@ public enum HostResolver {
             }
             next = entry.pointee.ai_next
         }
-        return addresses.first { !$0.hasPrefix("127.") } ?? addresses.first
+        let usable = addresses.filter { !$0.hasPrefix("169.254.") }
+        return usable.first { !$0.hasPrefix("127.") } ?? usable.first
     }
 }

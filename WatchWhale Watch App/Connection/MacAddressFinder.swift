@@ -1,10 +1,34 @@
+import DockerKit
 import Foundation
 import WatchConnectivity
 
 final class MacAddressFinder: NSObject, WCSessionDelegate {
+    static let shared = MacAddressFinder()
+
     private static let savedAddressKey = "macAddress"
     private var pending: [UUID: CheckedContinuation<String?, Never>] = [:]
     private var activation: CheckedContinuation<Void, Never>?
+
+    private var store: EnvironmentStore?
+
+    func start(saving store: EnvironmentStore) {
+        self.store = store
+        Task { await activate() }
+    }
+
+    private func receive(_ data: Data?) {
+        guard let data, let store else { return }
+        do {
+            let list = try JSONDecoder().decode(
+                [SavedEnvironment].self,
+                from: data
+            )
+            try store.replaceAll(with: list)
+            print("Received \(list.count) environments")
+        } catch {
+            print(error)
+        }
+    }
 
     func candidates(for host: String) async -> [String] {
         guard host.hasSuffix(".local") else { return [host] }
@@ -12,7 +36,9 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
             UserDefaults.standard.set(address, forKey: Self.savedAddressKey)
             return [address]
         }
-        return [UserDefaults.standard.string(forKey: Self.savedAddressKey), host].compactMap { $0 }
+        return [
+            UserDefaults.standard.string(forKey: Self.savedAddressKey), host,
+        ].compactMap { $0 }
     }
 
     private func askPhone(for host: String) async -> String? {
@@ -44,7 +70,9 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
 
     private func activate() async {
         let session = WCSession.default
-        guard session.activationState != .activated, activation == nil else { return }
+        guard session.activationState != .activated, activation == nil else {
+            return
+        }
         session.delegate = self
         await withCheckedContinuation { continuation in
             activation = continuation
@@ -52,11 +80,24 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
         }
     }
 
-    nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState,
-                             error: Error?) {
+    nonisolated func session(
+        _ session: WCSession,
+        activationDidCompleteWith state: WCSessionActivationState,
+        error: Error?
+    ) {
+        let data = session.receivedApplicationContext["environments"] as? Data
         Task { @MainActor in
             self.activation?.resume()
             self.activation = nil
+            self.receive(data)
         }
+    }
+
+    nonisolated func session(
+        _ session: WCSession,
+        didReceiveApplicationContext context: [String: Any]
+    ) {
+        let data = context["environments"] as? Data
+        Task { @MainActor in self.receive(data) }
     }
 }
