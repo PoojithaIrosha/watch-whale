@@ -10,27 +10,52 @@ import SwiftUI
 
 struct EnvironmentCard: View {
     let environment: SavedEnvironment
-    @ScaledMetric private var iconSize = 40.0
+    @State private var model: ContainerListModel
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric private var iconWidth = 26.0
+
+    init(environment: SavedEnvironment, store: EnvironmentStore) {
+        self.environment = environment
+        _model = State(
+            initialValue: ContainerListModel(
+                environment: environment,
+                store: store
+            )
+        )
+    }
 
     var body: some View {
+        let status = EnvironmentStatus(model.state)
+
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: iconSize, height: iconSize)
-                .background(.tint.opacity(0.2), in: .circle)
-                .accessibilityHidden(true)
+                .foregroundStyle(Color.lightBrand)
+                .frame(width: iconWidth)
+                .accessibilityLabel(kind)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(environment.name)
                     .font(.headline)
-                    .lineLimit(2)
-                Text(kindName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 4) {
+                    Image(systemName: status.symbol)
+                        .foregroundStyle(status.color)
+                        .accessibilityHidden(true)
+                    Text(status.text)
+                        .foregroundStyle(.secondary)
+                }
+                .font(.footnote)
             }
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .minimumScaleFactor(0.8)
         }
         .padding(.vertical, 10)
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await model.load()
+        }
     }
 
     private var icon: String {
@@ -40,29 +65,10 @@ struct EnvironmentCard: View {
         }
     }
 
-    private var kindName: String {
+    private var kind: String {
         switch environment.kind {
         case .local: "Local"
         case .remote: "Remote"
         }
-    }
-}
-
-#Preview {
-    List {
-        EnvironmentCard(
-            environment: SavedEnvironment(
-                name: "MacBook Pro",
-                url: URL(string: "https://macbook.local:8443")!,
-                certificate: nil
-            )
-        )
-        EnvironmentCard(
-            environment: SavedEnvironment(
-                name: "Production",
-                url: URL(string: "https://docker.example.com")!,
-                certificate: nil
-            )
-        )
     }
 }

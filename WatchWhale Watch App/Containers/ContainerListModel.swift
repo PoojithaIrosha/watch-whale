@@ -60,3 +60,12 @@ final class ContainerListModel {
         return ConnectionMessage.text(for: error)
     }
 }
+
+extension ContainerListModel {
+    convenience init(environment: SavedEnvironment, store: EnvironmentStore) {
+        self.init {
+            guard let token = try store.token(for: environment) else { throw MissingToken() }
+            return try environment.connection(token: token)
+        }
+    }
+}

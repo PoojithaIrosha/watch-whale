@@ -21,7 +21,8 @@ struct EnvironmentListView: View {
                     Section {
                         ForEach(store.environments) { environment in
                             NavigationLink(value: environment.id) {
-                                EnvironmentCard(environment: environment)
+                                EnvironmentCard(environment: environment, store: store)
+                                    .id(environment)
                             }
                         }
                     } header: {
@@ -43,7 +44,7 @@ struct EnvironmentListView: View {
             }
             .navigationTitle {
                 Text("WatchWhale")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(Color.lightBrand)
             }
             .navigationBarTitleDisplayMode(.inline)
             .containerBackground(
@@ -66,4 +67,8 @@ struct EnvironmentListView: View {
             }
         }
     }
+}
+
+extension Color {
+    static let lightBrand = Color(red: 0.5, green: 0.7, blue: 1)
 }

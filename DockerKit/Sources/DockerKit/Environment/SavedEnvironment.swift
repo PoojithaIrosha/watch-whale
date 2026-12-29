@@ -20,7 +20,7 @@ public enum EnvironmentKind: Equatable, Sendable {
     }
 }
 
-public struct SavedEnvironment: Codable, Identifiable, Equatable, Sendable {
+public struct SavedEnvironment: Codable, Identifiable, Hashable, Sendable {
     public let id: UUID
     public var name: String
     public var url: URL

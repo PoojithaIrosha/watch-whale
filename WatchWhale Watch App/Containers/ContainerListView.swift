@@ -15,14 +15,7 @@ struct ContainerListView: View {
 
     init(environment: SavedEnvironment, store: EnvironmentStore) {
         self.environment = environment
-        _model = State(
-            initialValue: ContainerListModel {
-                guard let token = try store.token(for: environment) else {
-                    throw MissingToken()
-                }
-                return try environment.connection(token: token)
-            }
-        )
+        _model = State(initialValue: ContainerListModel(environment: environment, store: store))
     }
 
     var body: some View {
