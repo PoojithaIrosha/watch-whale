@@ -16,7 +16,7 @@ struct EnvironmentCard: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            await model.load()
+            await model.keepFresh()
         }
     }
 

@@ -40,14 +40,17 @@ struct ContainerListView: View {
         .containerBackground(tint.gradient.opacity(0.4), for: .navigation)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            await model.load()
+            await model.keepFresh()
         }
     }
 
     private var filter: ContainerFilter {
         if let selected { return selected }
-        guard case .loaded(let containers) = model.state else { return .running }
-        return containers.contains(where: \.needsAttention) ? .attention : .running
+        guard case .loaded(let containers) = model.state else {
+            return .running
+        }
+        return containers.contains(where: \.needsAttention)
+            ? .attention : .running
     }
 
     private var title: String {
@@ -68,10 +71,13 @@ struct ContainerListView: View {
 
     private var environmentName: some View {
         HStack(spacing: 6) {
-            Image(systemName: environment.kind == .local ? "laptopcomputer" : "cloud")
-                .symbolRenderingMode(.monochrome)
-                .foregroundStyle(Color.lightBrand)
-                .accessibilityHidden(true)
+            Image(
+                systemName: environment.kind == .local
+                    ? "laptopcomputer" : "cloud"
+            )
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(Color.lightBrand)
+            .accessibilityHidden(true)
             Text(environment.name)
                 .foregroundStyle(Color.cardSecondary)
                 .lineLimit(1)
@@ -93,7 +99,10 @@ struct ContainerListView: View {
     }
 
     private func list(of containers: [Container]) -> some View {
-        let groups = Dictionary(grouping: containers, by: { ContainerFilter($0) })
+        let groups = Dictionary(
+            grouping: containers,
+            by: { ContainerFilter($0) }
+        )
         let shown = groups[filter, default: []]
 
         return LazyVStack(spacing: 4) {
@@ -118,6 +127,13 @@ struct ContainerListView: View {
                     ContainerRow(container: container)
                 }
                 .buttonStyle(CardButtonStyle())
+            }
+
+            if let updated = model.lastUpdated {
+                Text("Updated \(updated, format: .dateTime.hour().minute())")
+                    .font(.caption2)
+                    .foregroundStyle(Color.cardSecondary)
+                    .padding(.top, 6)
             }
         }
     }
@@ -156,12 +172,15 @@ struct ContainerListView: View {
                 .font(.headline)
             Text(
                 reason == .unreachable
-                    ? EnvironmentStatus(model.state, kind: environment.kind).footer ?? message
+                    ? EnvironmentStatus(model.state, kind: environment.kind)
+                        .footer ?? message
                     : message
             )
             .font(.footnote)
             .foregroundStyle(Color.cardSecondary)
-            Button { reload() } label: {
+            Button {
+                reload()
+            } label: {
                 Text("Try again")
                     .font(.headline)
                     .foregroundStyle(Color.onStatus)
@@ -186,5 +205,7 @@ struct ContainerListView: View {
 }
 
 nonisolated struct MissingToken: LocalizedError {
-    var errorDescription: String? { "Open WatchWhale on your iPhone to send the token." }
+    var errorDescription: String? {
+        "Open WatchWhale on your iPhone to send the token."
+    }
 }

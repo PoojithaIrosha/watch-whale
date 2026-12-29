@@ -67,7 +67,9 @@ struct EnvironmentListView: View {
 
     private var toolbarButtons: some View {
         HStack(spacing: 4) {
-            Button { isSearching = true } label: {
+            Button {
+                isSearching = true
+            } label: {
                 toolbarIcon("magnifyingglass")
             }
             .accessibilityLabel("Search environments")
@@ -129,7 +131,9 @@ struct EnvironmentListView: View {
     }
 
     private func position(of id: UUID, in ids: [UUID]) -> String? {
-        guard ids.count > 1, let index = ids.firstIndex(of: id) else { return nil }
+        guard ids.count > 1, let index = ids.firstIndex(of: id) else {
+            return nil
+        }
         return "\(index + 1) of \(ids.count)"
     }
 
