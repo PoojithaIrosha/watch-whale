@@ -12,10 +12,10 @@ import Observation
 @MainActor
 @Observable
 final class ContainerListModel {
-    private(set) var lastUpdated: Date?
+    private(set) var lastResult: LastResult?
 
     enum FailureReason {
-        case token, unreachable, other
+        case token, unreachable, offline, other
     }
 
     enum LoadState {
@@ -25,31 +25,47 @@ final class ContainerListModel {
     }
 
     private(set) var state: LoadState = .loading
+    private(set) var lastFailure: FailureReason?
+    private(set) var isChecking = false
 
+    private let environment: SavedEnvironment
+    private let results: LastResultStore
     private let makeEnvironment: @MainActor () throws -> DockerEnvironment
     private let finder = MacAddressFinder.shared
     private var clients: [String: DockerClient] = [:]
     private var running: Task<Void, Never>?
     private var slowTimer: Task<Void, Error>?
 
-    init(makeEnvironment: @escaping @MainActor () throws -> DockerEnvironment) {
+    init(
+        environment: SavedEnvironment,
+        results: LastResultStore,
+        makeEnvironment: @escaping @MainActor () throws -> DockerEnvironment
+    ) {
+        self.environment = environment
+        self.results = results
         self.makeEnvironment = makeEnvironment
+        lastResult = results.load(for: environment)
     }
 
     func load(clearing: Bool = false, quietly: Bool = false) async {
         if clearing { state = .loading }
         if case .failed = state, !quietly { state = .loading }
+        if !quietly { isChecking = true }
         if let running { return await running.value }
 
         let task = Task { await check(quietly: quietly) }
         running = task
         await task.value
-        if running == task { running = nil }
+        if running == task {
+            running = nil
+            isChecking = false
+        }
     }
 
     func cancel() {
         running?.cancel()
         running = nil
+        isChecking = false
         slowTimer?.cancel()
     }
 
@@ -64,15 +80,30 @@ final class ContainerListModel {
         do {
             let containers = try await request { try await $0.containers() }
             if Task.isCancelled { return }
-            state = .loaded(containers: containers.problemsFirst())
-            lastUpdated = .now
+            let sorted = containers.problemsFirst()
+            state = .loaded(containers: sorted)
+            lastFailure = nil
+            remember(sorted)
         } catch {
             if Task.isCancelled { return }
             print(error)
-            state = .failed(
-                msg: message(for: error),
-                reason: reason(for: error)
-            )
+            let reason = reason(for: error)
+            state = .failed(msg: message(for: error), reason: reason)
+            lastFailure = reason
+        }
+    }
+
+    private func remember(_ containers: [Container]) {
+        let result = LastResult(
+            date: .now,
+            url: environment.url,
+            containers: containers
+        )
+        lastResult = result
+        do {
+            try results.save(result, for: environment.id)
+        } catch {
+            print(error)
         }
     }
 
@@ -111,6 +142,8 @@ final class ContainerListModel {
         case .timedOut, .cannotConnectToHost, .networkConnectionLost,
             .cannotFindHost, .dnsLookupFailed:
             return .unreachable
+        case .notConnectedToInternet:
+            return .offline
         default:
             return .other
         }
@@ -136,12 +169,19 @@ final class ContainerListModel {
 @MainActor
 final class ContainerListModels {
     private var models: [SavedEnvironment: ContainerListModel] = [:]
+    private let results = LastResultStore(
+        folder: .cachesDirectory.appending(path: "last-results")
+    )
 
     func model(for environment: SavedEnvironment, store: EnvironmentStore)
         -> ContainerListModel
     {
         if let model = models[environment] { return model }
-        let model = ContainerListModel(environment: environment, store: store)
+        let model = ContainerListModel(
+            environment: environment,
+            store: store,
+            results: results
+        )
         models[environment] = model
         return model
     }
@@ -154,14 +194,27 @@ final class ContainerListModels {
         }
     }
 
+    func removeAll(except environments: [SavedEnvironment]) {
+        for (environment, model) in models
+        where !environments.contains(environment) {
+            model.cancel()
+            models[environment] = nil
+        }
+        results.removeAll(except: environments)
+    }
+
     func cancelAll() {
         models.values.forEach { $0.cancel() }
     }
 }
 
 extension ContainerListModel {
-    convenience init(environment: SavedEnvironment, store: EnvironmentStore) {
-        self.init {
+    convenience init(
+        environment: SavedEnvironment,
+        store: EnvironmentStore,
+        results: LastResultStore
+    ) {
+        self.init(environment: environment, results: results) {
             guard let token = try store.token(for: environment) else {
                 throw MissingToken()
             }

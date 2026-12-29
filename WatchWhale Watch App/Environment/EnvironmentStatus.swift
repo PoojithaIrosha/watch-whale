@@ -18,14 +18,27 @@ struct EnvironmentStatus {
         return number.map { "\($0) \(text)" } ?? text
     }
 
-    init(_ state: ContainerListModel.LoadState, kind: EnvironmentKind) {
+    init(
+        _ state: ContainerListModel.LoadState,
+        kind: EnvironmentKind,
+        last: LastResult? = nil
+    ) {
+        let lastSeen = last.map {
+            let status = EnvironmentStatus(
+                .loaded(containers: $0.containers),
+                kind: kind
+            )
+            return "\($0.timeText): \(status.line)"
+        }
         let placeholders = Array(repeating: Bar.placeholder, count: 16)
 
         switch state {
         case .loading:
             number = nil
             headline = "Checking\ncontainers…"
-            footer = kind == .local ? "Finding your Mac" : "Contacting the server"
+            footer = lastSeen
+                ?? (kind == .local
+                    ? "Finding your Mac" : "Contacting the server")
             symbol = nil
             color = .cardSecondary
             bars = placeholders
@@ -72,14 +85,24 @@ struct EnvironmentStatus {
             footer = switch reason {
             case .token: "Check the token on iPhone"
             case .other: "Open to see why"
+            case .offline: lastSeen ?? "Open to see why"
             case .unreachable:
-                kind == .local
-                    ? "Is the gateway running?" : "Is the server online?"
+                lastSeen
+                    ?? (kind == .local
+                        ? "Is the gateway running?" : "Is the server online?")
             }
             symbol = "wifi.slash"
             color = .cardSecondary
             bars = placeholders
         }
+    }
+}
+
+extension LastResult {
+    var timeText: String {
+        Calendar.current.isDateInToday(date)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.month(.abbreviated).day())
     }
 }
 

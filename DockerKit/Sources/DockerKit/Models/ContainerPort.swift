@@ -5,7 +5,7 @@
 //  Created by Poojitha Irosha on 2026-12-24.
 //
 
-public struct ContainerPort: Decodable, Sendable {
+public struct ContainerPort: Codable, Sendable {
     public let ip: String?
     public let privatePort: Int
     public let publicPort: Int?

@@ -5,7 +5,7 @@
 //  Created by Poojitha Irosha on 2026-12-24.
 //
 
-public enum ContainerState: String, Decodable, Sendable {
+public enum ContainerState: String, Codable, Sendable {
     case created, running, paused, restarting, removing, exited, dead, unknown
     
     public init(from decoder: Decoder) throws {

@@ -12,6 +12,7 @@ import SwiftUI
 struct ContainerDetailView: View {
     let container: Container
     let model: ContainerListModel
+    var lastSeen: LastResult?
 
     @State private var details: ContainerDetails?
     @State private var isUnavailable = false
@@ -26,6 +27,9 @@ struct ContainerDetailView: View {
                 symbol: style.symbol,
                 color: style.color
             )
+            if let lastSeen {
+                detail("Last seen", lastSeen.timeText)
+            }
             healthRows
 
             if let project = container.project {
@@ -45,7 +49,8 @@ struct ContainerDetailView: View {
         .navigationTitle(container.shortName)
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(style.color.gradient.opacity(0.4), for: .navigation)
-        .task {
+        .task(id: lastSeen?.date) {
+            guard lastSeen == nil else { return }
             do {
                 details = try await model.details(of: container)
             } catch {

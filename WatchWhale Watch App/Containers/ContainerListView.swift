@@ -33,7 +33,7 @@ struct ContainerListView: View {
                 Button("Reload", systemImage: "arrow.clockwise") {
                     reload()
                 }
-                .symbolEffect(.rotate, isActive: isReloading)
+                .symbolEffect(.rotate, isActive: isReloading || model.isChecking)
                 .disabled(isReloading)
             }
         }
@@ -46,27 +46,39 @@ struct ContainerListView: View {
 
     private var filter: ContainerFilter {
         if let selected { return selected }
-        guard case .loaded(let containers) = model.state else {
-            return .running
-        }
-        return containers.contains(where: \.needsAttention)
+        return containers?.contains(where: \.needsAttention) == true
             ? .attention : .running
     }
 
-    private var title: String {
-        switch model.state {
-        case .loading: "Loading"
-        case .loaded: filter.title
-        case .failed: "Offline"
+    private var containers: [Container]? {
+        if case .loaded(let containers) = model.state { return containers }
+        switch model.lastFailure {
+        case nil, .unreachable, .offline: return model.lastResult?.containers
+        case .token, .other: return nil
         }
     }
 
+    private var isOffline: Bool { model.lastFailure != nil }
+
+    private var oldResult: LastResult? {
+        guard let last = model.lastResult else { return nil }
+        let isOld = Date.now.timeIntervalSince(last.date) > 60
+        return isOffline || isOld ? last : nil
+    }
+
+    private var isLoading: Bool {
+        if case .loading = model.state { return true }
+        return false
+    }
+
+    private var title: String {
+        if containers == nil && isLoading { return "Loading" }
+        return isOffline ? "Offline" : filter.title
+    }
+
     private var tint: Color {
-        switch model.state {
-        case .loading: .accentColor
-        case .loaded: filter == .finished ? .gray : filter.color
-        case .failed: .gray
-        }
+        if containers == nil && isLoading { return .accentColor }
+        return isOffline || filter == .finished ? .gray : filter.color
     }
 
     private var environmentName: some View {
@@ -88,14 +100,29 @@ struct ContainerListView: View {
 
     @ViewBuilder
     private var content: some View {
-        switch model.state {
-        case .loading:
-            placeholders
-        case .loaded(let containers):
+        if let containers {
+            if let oldResult { timeLine(oldResult) }
             list(of: containers)
-        case .failed(let message, let reason):
+                .saturation(isOffline ? 0.5 : 1)
+                .opacity(isOffline ? 0.85 : 1)
+        } else if case .failed(let message, let reason) = model.state {
             failure(message, reason)
+        } else {
+            placeholders
         }
+    }
+
+    private func timeLine(_ last: LastResult) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: isOffline ? "wifi.slash" : "clock")
+                .accessibilityLabel(isOffline ? "Can’t connect" : "Checking")
+            Text("Last seen \(last.timeText)")
+        }
+        .font(.caption2)
+        .foregroundStyle(Color.cardSecondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .accessibilityElement(children: .combine)
     }
 
     private func list(of containers: [Container]) -> some View {
@@ -122,15 +149,19 @@ struct ContainerListView: View {
 
             ForEach(shown) { container in
                 NavigationLink {
-                    ContainerDetailView(container: container, model: model)
+                    ContainerDetailView(
+                        container: container,
+                        model: model,
+                        lastSeen: oldResult
+                    )
                 } label: {
                     ContainerRow(container: container)
                 }
                 .buttonStyle(CardButtonStyle())
             }
 
-            if let updated = model.lastUpdated {
-                Text("Updated \(updated, format: .dateTime.hour().minute())")
+            if oldResult == nil, let last = model.lastResult {
+                Text("Updated \(last.timeText)")
                     .font(.caption2)
                     .foregroundStyle(Color.cardSecondary)
                     .padding(.top, 6)

@@ -5,12 +5,13 @@ struct EnvironmentCardContent: View {
     let name: String
     let kind: EnvironmentKind
     let state: ContainerListModel.LoadState
+    var last: LastResult?
     var size = StatusSummary.Size.regular
 
     @ScaledMetric(relativeTo: .headline) private var nameSize = 16.0
 
     var body: some View {
-        let status = EnvironmentStatus(state, kind: kind)
+        let status = EnvironmentStatus(state, kind: kind, last: last)
 
         VStack(alignment: .leading, spacing: 0) {
             title

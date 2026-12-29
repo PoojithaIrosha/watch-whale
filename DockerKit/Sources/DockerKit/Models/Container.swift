@@ -7,7 +7,7 @@
 
 import Foundation
 
-public struct Container: Decodable, Identifiable, Sendable {
+public struct Container: Codable, Identifiable, Sendable {
     public let id: String
     public let names: [String]
     public let state: ContainerState

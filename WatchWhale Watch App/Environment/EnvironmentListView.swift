@@ -47,6 +47,7 @@ struct EnvironmentListView: View {
                         environment: environment,
                         model: models.model(for: environment, store: store)
                     )
+                    .id(environment)
                 }
             }
         }
@@ -55,6 +56,9 @@ struct EnvironmentListView: View {
             EnvironmentSearchView(store: store, models: models) { id in
                 selection = id
             }
+        }
+        .onChange(of: store.environments, initial: true) {
+            models.removeAll(except: store.environments)
         }
         .onChange(of: scenePhase) {
             if scenePhase != .active { models.cancelAll() }

@@ -26,6 +26,7 @@ struct EnvironmentCard: View {
                 name: environment.name,
                 kind: environment.kind,
                 state: model.state,
+                last: model.lastResult,
                 size: size
             )
             if let position {
