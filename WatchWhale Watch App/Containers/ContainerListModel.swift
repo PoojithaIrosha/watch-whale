@@ -62,7 +62,7 @@ final class ContainerListModel {
         defer { timer.cancel() }
 
         do {
-            let containers = try await fetch()
+            let containers = try await request { try await $0.containers() }
             if Task.isCancelled { return }
             state = .loaded(containers: containers.problemsFirst())
         } catch {
@@ -75,7 +75,13 @@ final class ContainerListModel {
         }
     }
     
-    private func fetch() async throws -> [Container] {
+    func details(of container: Container) async throws -> ContainerDetails {
+        try await request { try await $0.details(of: container.id) }
+    }
+
+    private func request<Value: Sendable>(
+        _ call: (DockerClient) async throws -> Value
+    ) async throws -> Value {
         let environment = try makeEnvironment()
         let host = environment.serverName ?? ""
         var failure = URLError(.cannotFindHost)
@@ -83,9 +89,9 @@ final class ContainerListModel {
             let client = clients[address] ?? DockerClient(environment: environment.connecting(to: address))
             clients[address] = client
             do {
-                let containers = try await client.containers()
+                let value = try await call(client)
                 finder.remember(address, for: host)
-                return containers
+                return value
             } catch let error as URLError where !Task.isCancelled {
                 failure = error
             }

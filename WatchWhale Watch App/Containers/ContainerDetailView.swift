@@ -11,7 +11,11 @@ import SwiftUI
 
 struct ContainerDetailView: View {
     let container: Container
+    let model: ContainerListModel
 
+    @State private var details: ContainerDetails?
+    @State private var isUnavailable = false
+    
     var body: some View {
         let style = StatusStyle(container)
 
@@ -22,6 +26,7 @@ struct ContainerDetailView: View {
                 symbol: style.symbol,
                 color: style.color
             )
+            healthRows
 
             if let project = container.project {
                 detail("Project", project)
@@ -40,6 +45,13 @@ struct ContainerDetailView: View {
         .navigationTitle(container.shortName)
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(style.color.gradient.opacity(0.4), for: .navigation)
+        .task {
+            do {
+                details = try await model.details(of: container)
+            } catch {
+                if !Task.isCancelled { isUnavailable = true }
+            }
+        }
     }
 
     private var portLines: [String] {
@@ -63,4 +75,29 @@ struct ContainerDetailView: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
+    
+
+    private func text(for check: ContainerDetails.Check) -> String {
+        if check.exitCode == 0 { return "Passed" }
+        let output = check.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return output.isEmpty ? "Failed" : String(output.prefix(200))
+    }
+    
+    @ViewBuilder
+    private var healthRows: some View {
+        if let details {
+            detail("Restarts", "\(details.restartCount)")
+            if let health = details.state.health {
+                if health.failingStreak > 0 {
+                    detail("Failed checks in a row", "\(health.failingStreak)")
+                }
+                if let check = health.log?.last {
+                    detail("Last check", text(for: check))
+                }
+            }
+        } else if isUnavailable {
+            detail("Health details", "Not available from this environment")
+        }
+    }
+    
 }

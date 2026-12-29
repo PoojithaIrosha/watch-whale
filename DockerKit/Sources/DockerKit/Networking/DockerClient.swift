@@ -38,6 +38,25 @@ public struct DockerClient: Sendable {
         return try Self.containers(from: data, statusCode: http.statusCode)
     }
     
+    public func details(of id: String) async throws -> ContainerDetails {
+        let (data, response) = try await session.data(for: environment.detailsRequest(id: id))
+        guard let http = response as? HTTPURLResponse else {
+            throw DockerClientError.invalidResponse
+        }
+        return try Self.details(from: data, statusCode: http.statusCode)
+    }
+    
+    static func details(from data: Data, statusCode: Int) throws -> ContainerDetails {
+        switch statusCode {
+        case 200:
+            return try JSONDecoder().decode(ContainerDetails.self, from: data)
+        case 401:
+            throw DockerClientError.unauthorized
+        default:
+            throw DockerClientError.unexpectedStatus(statusCode)
+        }
+    }
+    
     static func containers(from data: Data, statusCode: Int) throws -> [Container] {
         switch statusCode {
         case 200:

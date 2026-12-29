@@ -48,3 +48,26 @@ import Testing
         try await client.containers()
     }
 }
+
+@Test func decodesHealthChecks() throws {
+    let json = #"""
+    {
+      "RestartCount": 3,
+      "Config": { "Env": ["PASSWORD=fake"] },
+      "State": { "Health": { "FailingStreak": 2, "Log": [
+        { "ExitCode": 1, "Output": "connection refused" }
+      ] } }
+    }
+    """#
+    let details = try DockerClient.details(from: Data(json.utf8), statusCode: 200)
+
+    #expect(details.restartCount == 3)
+    #expect(details.state.health?.failingStreak == 2)
+    #expect(details.state.health?.log?.first?.output == "connection refused")
+}
+
+@Test func decodesContainerWithoutHealthCheck() throws {
+    let json = #"{ "RestartCount": 0, "State": {} }"#
+    let details = try DockerClient.details(from: Data(json.utf8), statusCode: 200)
+    #expect(details.state.health == nil)
+}

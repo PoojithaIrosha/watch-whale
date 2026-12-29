@@ -113,7 +113,7 @@ struct ContainerListView: View {
 
             ForEach(shown) { container in
                 NavigationLink {
-                    ContainerDetailView(container: container)
+                    ContainerDetailView(container: container, model: model)
                 } label: {
                     ContainerRow(container: container)
                 }
