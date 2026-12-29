@@ -12,34 +12,16 @@ struct EnvironmentListView: View {
     let store: EnvironmentStore
     @State private var path: [UUID] = []
     @State private var stackID = UUID()
+    @State private var reloads = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                if !store.environments.isEmpty {
-                    Section {
-                        ForEach(store.environments) { environment in
-                            NavigationLink(value: environment.id) {
-                                EnvironmentCard(environment: environment, store: store)
-                                    .id(environment)
-                            }
-                        }
-                    } header: {
-                        Text("Environments")
-                            .padding(.bottom, 8)
-                    }
-                }
-            }
-            .overlay {
+            Group {
                 if store.environments.isEmpty {
-                    ContentUnavailableView(
-                        "No environments",
-                        systemImage: "iphone",
-                        description: Text(
-                            "Add one in WatchWhale on your iPhone"
-                        )
-                    )
+                    emptyView
+                } else {
+                    cards
                 }
             }
             .navigationTitle {
@@ -47,6 +29,16 @@ struct EnvironmentListView: View {
                     .foregroundStyle(Color.lightBrand)
             }
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if !store.environments.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Reload", systemImage: "arrow.clockwise") {
+                            reloads += 1
+                        }
+                        .symbolEffect(.rotate, value: reloads)
+                    }
+                }
+            }
             .containerBackground(
                 Color.accentColor.gradient.opacity(0.3),
                 for: .navigation
@@ -67,8 +59,48 @@ struct EnvironmentListView: View {
             }
         }
     }
-}
 
-extension Color {
-    static let lightBrand = Color(red: 0.5, green: 0.7, blue: 1)
+    private var cards: some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                ForEach(store.environments) { environment in
+                    NavigationLink(value: environment.id) {
+                        EnvironmentCard(
+                            environment: environment,
+                            store: store,
+                            isLarge: store.environments.count == 1,
+                            reloads: reloads
+                        )
+                        .id(environment)
+                    }
+                    .buttonStyle(CardButtonStyle())
+                }
+            }
+            .scrollTargetLayout()
+            .padding(.horizontal, 4)
+        }
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+    }
+
+    private var emptyView: some View {
+        ScrollView {
+            VStack(spacing: 6) {
+                Image(.whaleTail)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 72)
+                    .foregroundStyle(Color.lightBrand)
+                    .accessibilityHidden(true)
+                    .padding(.bottom, 4)
+                Text("No environments")
+                    .font(.headline)
+                Text("Add one in WatchWhale on your iPhone")
+                    .font(.footnote)
+                    .foregroundStyle(Color.cardSecondary)
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+        }
+    }
 }

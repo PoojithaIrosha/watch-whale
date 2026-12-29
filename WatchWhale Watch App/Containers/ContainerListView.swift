@@ -12,6 +12,7 @@ struct ContainerListView: View {
     let environment: SavedEnvironment
     @State private var model: ContainerListModel
     @State private var isReloading = false
+    @State private var selected: ContainerFilter?
 
     init(environment: SavedEnvironment, store: EnvironmentStore) {
         self.environment = environment
@@ -19,42 +20,159 @@ struct ContainerListView: View {
     }
 
     var body: some View {
-        content
-            .navigationTitle(environment.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Reload", systemImage: "arrow.clockwise") {
-                        reload()
-                    }
-                    .symbolEffect(.rotate, isActive: isReloading)
-                    .disabled(isReloading)
-                }
+        ScrollView {
+            VStack(spacing: 6) {
+                environmentName
+                content
             }
-            .task { await model.load() }
+            .padding(.horizontal, 4)
+        }
+        .navigationTitle {
+            Text(title)
+                .foregroundStyle(Color.lightBrand)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Reload", systemImage: "arrow.clockwise") {
+                    reload()
+                }
+                .symbolEffect(.rotate, isActive: isReloading)
+                .disabled(isReloading)
+            }
+        }
+        .containerBackground(tint.gradient.opacity(0.4), for: .navigation)
+        .task { await model.load() }
+    }
+
+    private var filter: ContainerFilter {
+        if let selected { return selected }
+        guard case .loaded(let containers) = model.state else { return .running }
+        return containers.contains(where: \.needsAttention) ? .attention : .running
+    }
+
+    private var title: String {
+        switch model.state {
+        case .loading: "Loading"
+        case .loaded: filter.title
+        case .failed: "Offline"
+        }
+    }
+
+    private var tint: Color {
+        switch model.state {
+        case .loading: .accentColor
+        case .loaded: filter == .finished ? .gray : filter.color
+        case .failed: .gray
+        }
+    }
+
+    private var environmentName: some View {
+        HStack(spacing: 6) {
+            Image(systemName: environment.kind == .local ? "laptopcomputer" : "cloud")
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(Color.lightBrand)
+                .accessibilityHidden(true)
+            Text(environment.name)
+                .foregroundStyle(Color.cardSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .font(.footnote.weight(.medium))
     }
 
     @ViewBuilder
     private var content: some View {
         switch model.state {
         case .loading:
-            ProgressView("Connecting…")
-
-        case .loaded(let containers) where containers.isEmpty:
-            ContentUnavailableView("No containers", systemImage: "shippingbox")
-
+            placeholders
         case .loaded(let containers):
             list(of: containers)
+        case .failed(let message, let reason):
+            failure(message, reason)
+        }
+    }
 
-        case .failed(let message):
-            ContentUnavailableView {
-                Label("Can't load", systemImage: "wifi.exclamationmark")
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Try again") { reload() }
+    private func list(of containers: [Container]) -> some View {
+        let groups = Dictionary(grouping: containers, by: { ContainerFilter($0) })
+        let shown = groups[filter, default: []]
+
+        return LazyVStack(spacing: 4) {
+            ContainerFilterBar(
+                counts: groups.mapValues(\.count),
+                selected: filter,
+                select: { selected = $0 }
+            )
+            .padding(.bottom, 2)
+
+            if shown.isEmpty {
+                Text(containers.isEmpty ? "No containers" : filter.emptyText)
+                    .font(.footnote)
+                    .foregroundStyle(Color.cardSecondary)
+                    .padding(.top, 12)
+            }
+
+            ForEach(shown) { container in
+                NavigationLink {
+                    ContainerDetailView(container: container)
+                } label: {
+                    ContainerRow(container: container)
+                }
+                .buttonStyle(CardButtonStyle())
             }
         }
+    }
+
+    private var placeholders: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { _ in placeholder(height: 44) }
+            }
+            .padding(.bottom, 2)
+            placeholder(height: 52)
+            placeholder(height: 52).opacity(0.7)
+            placeholder(height: 52).opacity(0.4)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Loading containers")
+    }
+
+    private func placeholder(height: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(Color.card)
+            .frame(height: height)
+    }
+
+    private func failure(
+        _ message: String,
+        _ reason: ContainerListModel.FailureReason
+    ) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: "wifi.slash")
+                .font(.title)
+                .foregroundStyle(Color.cardSecondary)
+                .accessibilityHidden(true)
+            Text("Can’t connect")
+                .font(.headline)
+            Text(
+                reason == .unreachable
+                    ? EnvironmentStatus(model.state, kind: environment.kind).footer ?? message
+                    : message
+            )
+            .font(.footnote)
+            .foregroundStyle(Color.cardSecondary)
+            Button { reload() } label: {
+                Text("Try again")
+                    .font(.headline)
+                    .foregroundStyle(Color.onStatus)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.lightBrand, in: .capsule)
+            }
+            .buttonStyle(CardButtonStyle())
+            .padding(.horizontal, 24)
+            .padding(.top, 4)
+        }
+        .multilineTextAlignment(.center)
     }
 
     private func reload() {
@@ -63,69 +181,6 @@ struct ContainerListView: View {
         Task {
             await model.load()
             isReloading = false
-        }
-    }
-
-    private func list(of containers: [Container]) -> some View {
-        let problems = containers.filter(\.needsAttention)
-        let others = containers.filter { !$0.needsAttention }
-
-        return List {
-            overview(
-                problems: problems.count,
-                summary: ContainerSummary(containers: containers)
-            )
-
-            if !problems.isEmpty {
-                Section("Needs attention") {
-                    ForEach(problems) { row($0) }
-                }
-            }
-
-            ForEach(others.groupedByProject()) { group in
-                Section(group.name) {
-                    ForEach(group.containers) { row($0) }
-                }
-            }
-        }
-        .containerBackground(
-            (problems.isEmpty ? Color.green : .red).gradient.opacity(0.4),
-            for: .navigation
-        )
-    }
-
-    private func overview(problems: Int, summary: ContainerSummary) -> some View {
-        StatusHeader(
-            title: problems == 0
-                ? "All good"
-                : "\(problems) need\(problems == 1 ? "s" : "") attention",
-            subtitle: summary.text,
-            symbol: problems == 0
-                ? "checkmark.seal.fill" : "exclamationmark.triangle.fill",
-            color: problems == 0 ? .green : .red
-        )
-    }
-
-    private func row(_ container: Container) -> some View {
-        let style = StatusStyle(container)
-
-        return NavigationLink {
-            ContainerDetailView(container: container)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: style.symbol)
-                    .font(.title3)
-                    .foregroundStyle(style.color)
-                    .frame(width: 24)
-                    .accessibilityLabel(style.title)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(container.shortName)
-                    Text(container.uptimeText)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                .lineLimit(2)
-            }
         }
     }
 }

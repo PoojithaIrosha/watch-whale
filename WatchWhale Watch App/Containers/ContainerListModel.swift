@@ -12,10 +12,14 @@ import Observation
 @MainActor
 @Observable
 final class ContainerListModel {
+    enum FailureReason {
+        case token, unreachable, other
+    }
+
     enum LoadState {
         case loading
         case loaded(containers: [Container])
-        case failed(msg: String)
+        case failed(msg: String, reason: FailureReason)
     }
     
     private(set) var state: LoadState = .loading
@@ -36,7 +40,10 @@ final class ContainerListModel {
         } catch {
             if Task.isCancelled { return }
             print(error)
-            state = .failed(msg: message(for: error))
+            state = .failed(
+                msg: message(for: error),
+                reason: reason(for: error)
+            )
         }
     }
     
@@ -53,6 +60,18 @@ final class ContainerListModel {
             }
         }
         throw failure
+    }
+
+    private func reason(for error: Error) -> FailureReason {
+        if case DockerClientError.unauthorized = error { return .token }
+        if error is MissingToken { return .token }
+        switch (error as? URLError)?.code {
+        case .timedOut, .cannotConnectToHost, .networkConnectionLost,
+            .cannotFindHost, .dnsLookupFailed:
+            return .unreachable
+        default:
+            return .other
+        }
     }
 
     private func message(for error: Error) -> String {
