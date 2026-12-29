@@ -25,6 +25,7 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
             )
             try store.replaceAll(with: list)
             print("Received \(list.count) environments")
+            Task { await fetchMissingTokens() }
         } catch {
             print(error)
         }
@@ -32,7 +33,7 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
 
     func candidates(for host: String) async -> [String] {
         guard host.hasSuffix(".local") else { return [host] }
-        if let address = await askPhone(for: host) {
+        if let address = await askPhone(["host": host], for: "address") {
             UserDefaults.standard.set(address, forKey: Self.savedAddressKey)
             return [address]
         }
@@ -41,7 +42,7 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
         ].compactMap { $0 }
     }
 
-    private func askPhone(for host: String) async -> String? {
+    private func askPhone(_ message: [String: String], for key: String) async -> String? {
         await activate()
         for _ in 0..<10 where !WCSession.default.isReachable {
             try? await Task.sleep(for: .milliseconds(200))
@@ -51,9 +52,9 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
         let id = UUID()
         return await withCheckedContinuation { continuation in
             pending[id] = continuation
-            WCSession.default.sendMessage(["host": host]) { @Sendable reply in
-                let address = reply["address"] as? String
-                Task { @MainActor in self.finish(id, with: address) }
+            WCSession.default.sendMessage(message) { @Sendable reply in
+                let answer = reply[key] as? String
+                Task { @MainActor in self.finish(id, with: answer) }
             } errorHandler: { @Sendable _ in
                 Task { @MainActor in self.finish(id, with: nil) }
             }
@@ -79,6 +80,22 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
             session.activate()
         }
     }
+    
+    private func fetchMissingTokens() async {
+        guard let store else { return }
+        for environment in store.withoutToken {
+            guard let token = await askPhone(["tokenFor": environment.id.uuidString], for: "token") else {
+                continue
+            }
+            
+            do {
+                try store.saveToken(token, for: environment.id)
+                print("Saved token for \(environment.name)")
+            } catch {
+                print(error)
+            }
+        }
+    }
 
     nonisolated func session(
         _ session: WCSession,
@@ -99,5 +116,9 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
     ) {
         let data = context["environments"] as? Data
         Task { @MainActor in self.receive(data) }
+    }
+    
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in await self.fetchMissingTokens() }
     }
 }

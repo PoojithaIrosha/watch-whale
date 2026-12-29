@@ -13,6 +13,17 @@ final class MacAddressResponder: NSObject, WCSessionDelegate {
 
     private var environments: [SavedEnvironment]?
 
+    var store: EnvironmentStore?
+
+    private func token(for id: UUID) -> String? {
+        guard let store,
+            let environment = store.environments.first(where: { $0.id == id })
+        else {
+            return nil
+        }
+        return try? store.token(for: environment)
+    }
+
     func start() {
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
@@ -38,10 +49,18 @@ final class MacAddressResponder: NSObject, WCSessionDelegate {
         didReceiveMessage message: [String: Any],
         replyHandler: @escaping ([String: Any]) -> Void
     ) {
-        guard let host = message["host"] as? String else {
-            return replyHandler([:])
-        }
         nonisolated(unsafe) let reply = replyHandler
+
+        if let text = message["tokenFor"] as? String,
+            let id = UUID(uuidString: text)
+        {
+            Task { @MainActor in
+                reply(self.token(for: id).map { ["token": $0] } ?? [:])
+            }
+            return
+        }
+
+        guard let host = message["host"] as? String else { return reply([:]) }
         Task { @MainActor in
             let address = await self.lookUp(host)
             reply(address.map { ["address": $0] } ?? [:])
@@ -55,12 +74,12 @@ final class MacAddressResponder: NSObject, WCSessionDelegate {
     ) {
         Task { @MainActor in self.sendLatest() }
     }
-    
+
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) {
         session.activate()
     }
-    
+
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
         Task { @MainActor in self.sendLatest() }
     }
@@ -76,7 +95,7 @@ final class MacAddressResponder: NSObject, WCSessionDelegate {
             session.activationState == .activated,
             session.isWatchAppInstalled
         else { return }
-        
+
         do {
             let data = try JSONEncoder().encode(environments)
             try session.updateApplicationContext(["environments": data])

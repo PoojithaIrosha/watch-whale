@@ -25,6 +25,7 @@ struct WatchWhaleApp: App {
     init() {
         responder.start()
         if case .success(let store) = store {
+            responder.store = store
             store.onChange = { [responder] list in responder.send(list) }
 
             responder.send(store.environments)

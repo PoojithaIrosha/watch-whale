@@ -20,6 +20,17 @@ public final class EnvironmentStore {
     @ObservationIgnored
     public var onChange: (@MainActor ([SavedEnvironment]) -> Void)?
     
+    public var withoutToken: [SavedEnvironment] {
+        environments.filter {
+            (try? token(for: $0)) == nil
+        }
+    }
+    
+    public func saveToken(_ token: String, for id: UUID) throws {
+        guard environments.contains(where: { $0.id == id }) else { return }
+        try keychain.save(token, for: id)
+    }
+    
     public init(fileURL: URL, keychain: KeychainStore) throws {
         self.fileURL = fileURL
         self.keychain = keychain
