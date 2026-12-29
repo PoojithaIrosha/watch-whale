@@ -10,14 +10,10 @@ import SwiftUI
 
 struct ContainerListView: View {
     let environment: SavedEnvironment
-    @State private var model: ContainerListModel
+    let model: ContainerListModel
     @State private var isReloading = false
     @State private var selected: ContainerFilter?
-
-    init(environment: SavedEnvironment, store: EnvironmentStore) {
-        self.environment = environment
-        _model = State(initialValue: ContainerListModel(environment: environment, store: store))
-    }
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ScrollView {
@@ -42,7 +38,10 @@ struct ContainerListView: View {
             }
         }
         .containerBackground(tint.gradient.opacity(0.4), for: .navigation)
-        .task { await model.load() }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            await model.load()
+        }
     }
 
     private var filter: ContainerFilter {
@@ -133,6 +132,7 @@ struct ContainerListView: View {
             placeholder(height: 52).opacity(0.7)
             placeholder(height: 52).opacity(0.4)
         }
+        .loadingPulse(true)
         .accessibilityElement()
         .accessibilityLabel("Loading containers")
     }

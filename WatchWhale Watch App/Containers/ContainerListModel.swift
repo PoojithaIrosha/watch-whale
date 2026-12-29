@@ -27,15 +27,43 @@ final class ContainerListModel {
     private let makeEnvironment: @MainActor () throws -> DockerEnvironment
     private let finder = MacAddressFinder.shared
     private var clients: [String: DockerClient] = [:]
+    private var running: Task<Void, Never>?
+    private var slowTimer: Task<Void, Error>?
     
     init(makeEnvironment: @escaping @MainActor () throws -> DockerEnvironment) {
         self.makeEnvironment = makeEnvironment
     }
     
-    func load() async {
+    // Joins a check that is already running, so leaving a screen or tapping
+    // reload again doesn't restart the wait for a server that is down.
+    func load(clearing: Bool = false) async {
+        if clearing { state = .loading }
         if case .failed = state { state = .loading }
+        if let running { return await running.value }
+
+        let task = Task { await check() }
+        running = task
+        await task.value
+        if running == task { running = nil }
+    }
+
+    func cancel() {
+        running?.cancel()
+        running = nil
+        slowTimer?.cancel()
+    }
+
+    private func check() async {
+        let timer = Task {
+            try await Task.sleep(for: .seconds(3))
+            state = .loading
+        }
+        slowTimer = timer
+        defer { timer.cancel() }
+
         do {
             let containers = try await fetch()
+            if Task.isCancelled { return }
             state = .loaded(containers: containers.problemsFirst())
         } catch {
             if Task.isCancelled { return }
@@ -49,12 +77,15 @@ final class ContainerListModel {
     
     private func fetch() async throws -> [Container] {
         let environment = try makeEnvironment()
+        let host = environment.serverName ?? ""
         var failure = URLError(.cannotFindHost)
-        for address in await finder.candidates(for: environment.serverName ?? "") {
+        for address in await finder.candidates(for: host) {
             let client = clients[address] ?? DockerClient(environment: environment.connecting(to: address))
             clients[address] = client
             do {
-                return try await client.containers()
+                let containers = try await client.containers()
+                finder.remember(address, for: host)
+                return containers
             } catch let error as URLError where !Task.isCancelled {
                 failure = error
             }
@@ -77,6 +108,31 @@ final class ContainerListModel {
     private func message(for error: Error) -> String {
         if error is MissingToken { return error.localizedDescription }
         return ConnectionMessage.text(for: error)
+    }
+}
+
+// One model per environment, shared by its card and its container list,
+// so both screens always show the same result.
+@MainActor
+final class ContainerListModels {
+    private var models: [SavedEnvironment: ContainerListModel] = [:]
+
+    func model(for environment: SavedEnvironment, store: EnvironmentStore) -> ContainerListModel {
+        if let model = models[environment] { return model }
+        let model = ContainerListModel(environment: environment, store: store)
+        models[environment] = model
+        return model
+    }
+
+    func reloadAll(_ environments: [SavedEnvironment], store: EnvironmentStore) {
+        for environment in environments {
+            let model = model(for: environment, store: store)
+            Task { await model.load(clearing: true) }
+        }
+    }
+
+    func cancelAll() {
+        models.values.forEach { $0.cancel() }
     }
 }
 

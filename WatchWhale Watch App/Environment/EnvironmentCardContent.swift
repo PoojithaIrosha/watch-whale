@@ -5,22 +5,18 @@ struct EnvironmentCardContent: View {
     let name: String
     let kind: EnvironmentKind
     let state: ContainerListModel.LoadState
-    let isLarge: Bool
+    var size = StatusSummary.Size.regular
 
     @ScaledMetric(relativeTo: .headline) private var nameSize = 16.0
-    @ScaledMetric(relativeTo: .body) private var lineSize = 15.0
 
     var body: some View {
         let status = EnvironmentStatus(state, kind: kind)
 
         VStack(alignment: .leading, spacing: 0) {
             title
-            if isLarge {
-                StatusSummary(status: status, fadesAtEdges: isLoading)
-                    .padding(.top, 3)
-            } else {
-                compact(status)
-            }
+            StatusSummary(status: status, size: size, fadesAtEdges: isLoading)
+                .padding(.top, 3)
+                .loadingPulse(isLoading)
         }
         .cardStyle()
     }
@@ -40,23 +36,6 @@ struct EnvironmentCardContent: View {
         }
     }
 
-    @ViewBuilder
-    private func compact(_ status: EnvironmentStatus) -> some View {
-        Text(status.line)
-            .font(.system(size: lineSize, weight: .medium))
-            .foregroundStyle(status.color)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .padding(.top, 1)
-
-        ContainerBars(
-            bars: status.bars,
-            height: 12,
-            fadesAtEdges: isLoading
-        )
-        .padding(.top, 6)
-    }
-
     private var isLoading: Bool {
         if case .loading = state { return true }
         return false
@@ -67,8 +46,7 @@ struct EnvironmentCardContent: View {
     EnvironmentCardContent(
         name: "MacBook Pro M5 Pro",
         kind: .local,
-        state: .loading,
-        isLarge: true
+        state: .loading
     )
 }
 
@@ -76,7 +54,6 @@ struct EnvironmentCardContent: View {
     EnvironmentCardContent(
         name: "MacBook Pro M5 Pro",
         kind: .local,
-        state: .failed(msg: "", reason: .unreachable),
-        isLarge: true
+        state: .failed(msg: "", reason: .unreachable)
     )
 }

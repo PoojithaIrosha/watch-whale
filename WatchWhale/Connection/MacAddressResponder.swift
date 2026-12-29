@@ -1,15 +1,9 @@
 import DockerKit
 import Foundation
-import Observation
 import WatchConnectivity
 
-@Observable
 final class MacAddressResponder: NSObject, WCSessionDelegate {
     static let shared = MacAddressResponder()
-
-    private(set) var host = UserDefaults.standard.string(forKey: "macHost")
-    private(set) var address: String?
-    private(set) var isLooking = false
 
     private var environments: [SavedEnvironment]?
 
@@ -30,20 +24,6 @@ final class MacAddressResponder: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    func refresh() async {
-        guard let host else { return }
-        _ = await lookUp(host)
-    }
-
-    private func lookUp(_ host: String) async -> String? {
-        self.host = host
-        UserDefaults.standard.set(host, forKey: "macHost")
-        isLooking = true
-        address = await HostResolver.ipv4Address(of: host)
-        isLooking = false
-        return address
-    }
-
     nonisolated func session(
         _ session: WCSession,
         didReceiveMessage message: [String: Any],
@@ -62,7 +42,7 @@ final class MacAddressResponder: NSObject, WCSessionDelegate {
 
         guard let host = message["host"] as? String else { return reply([:]) }
         Task { @MainActor in
-            let address = await self.lookUp(host)
+            let address = await HostResolver.ipv4Address(of: host)
             reply(address.map { ["address": $0] } ?? [:])
         }
     }

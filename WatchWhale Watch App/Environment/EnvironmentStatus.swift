@@ -8,11 +8,15 @@ struct EnvironmentStatus {
 
     let number: Int?
     let headline: String
-    let line: String
     let footer: String?
     let symbol: String?
     let color: Color
     let bars: [Bar]
+
+    var line: String {
+        let text = headline.replacing("\n", with: " ")
+        return number.map { "\($0) \(text)" } ?? text
+    }
 
     init(_ state: ContainerListModel.LoadState, kind: EnvironmentKind) {
         let placeholders = Array(repeating: Bar.placeholder, count: 16)
@@ -21,7 +25,6 @@ struct EnvironmentStatus {
         case .loading:
             number = nil
             headline = "Checking\ncontainers…"
-            line = "Checking…"
             footer = kind == .local ? "Finding your Mac" : "Contacting the server"
             symbol = nil
             color = .cardSecondary
@@ -30,7 +33,6 @@ struct EnvironmentStatus {
         case .loaded(let containers) where containers.isEmpty:
             number = nil
             headline = "No\ncontainers"
-            line = "No containers"
             footer = nil
             symbol = "shippingbox"
             color = .cardSecondary
@@ -52,12 +54,10 @@ struct EnvironmentStatus {
                 let verb = problems == 1 ? "needs" : "need"
                 number = problems
                 headline = "\(verb)\nattention"
-                line = "\(problems) \(verb) attention"
                 color = .statusProblem
             } else {
                 number = running
                 headline = "running,\nall good"
-                line = "\(running) running"
                 color = .statusRunning
             }
             footer = counts.isEmpty ? nil : counts.joined(separator: ", ")
@@ -69,7 +69,6 @@ struct EnvironmentStatus {
         case .failed(_, let reason):
             number = nil
             headline = "Can’t\nconnect"
-            line = "Can’t connect"
             footer = switch reason {
             case .token: "Check the token on iPhone"
             case .other: "Open to see why"

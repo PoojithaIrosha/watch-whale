@@ -5,7 +5,6 @@ import WatchConnectivity
 final class MacAddressFinder: NSObject, WCSessionDelegate {
     static let shared = MacAddressFinder()
 
-    private static let savedAddressKey = "macAddress"
     private var pending: [UUID: CheckedContinuation<String?, Never>] = [:]
     private var activation: CheckedContinuation<Void, Never>?
 
@@ -34,12 +33,20 @@ final class MacAddressFinder: NSObject, WCSessionDelegate {
     func candidates(for host: String) async -> [String] {
         guard host.hasSuffix(".local") else { return [host] }
         if let address = await askPhone(["host": host], for: "address") {
-            UserDefaults.standard.set(address, forKey: Self.savedAddressKey)
             return [address]
         }
         return [
-            UserDefaults.standard.string(forKey: Self.savedAddressKey), host,
+            UserDefaults.standard.string(forKey: savedAddressKey(for: host)), host,
         ].compactMap { $0 }
+    }
+
+    func remember(_ address: String, for host: String) {
+        guard address != host else { return }
+        UserDefaults.standard.set(address, forKey: savedAddressKey(for: host))
+    }
+
+    private func savedAddressKey(for host: String) -> String {
+        "macAddress.\(host)"
     }
 
     private func askPhone(_ message: [String: String], for key: String) async -> String? {

@@ -1,12 +1,19 @@
 import SwiftUI
 
 struct StatusSummary: View {
+    enum Size: CGFloat {
+        case regular = 1, medium = 0.8, small = 0.6
+    }
+
     let status: EnvironmentStatus
+    var size = Size.regular
     var fadesAtEdges = false
 
     @ScaledMetric(relativeTo: .headline) private var headlineSize = 18.0
     @ScaledMetric(relativeTo: .footnote) private var footerSize = 14.0
-    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 58.0
+    @ScaledMetric(relativeTo: .largeTitle) private var baseNumberSize = 58.0
+
+    private var numberSize: CGFloat { baseNumberSize * size.rawValue }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -26,7 +33,7 @@ struct StatusSummary: View {
                         .accessibilityHidden(true)
                 }
                 Text(status.headline)
-                    .font(.system(size: headlineSize, weight: .semibold))
+                    .font(.system(size: headlineSize * (size == .small ? 0.85 : 1), weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
@@ -35,7 +42,7 @@ struct StatusSummary: View {
 
             ContainerBars(
                 bars: status.bars,
-                height: 20,
+                height: size == .regular ? 20 : 16,
                 fadesAtEdges: fadesAtEdges
             )
             .padding(.top, 5)
@@ -45,7 +52,7 @@ struct StatusSummary: View {
                 .foregroundStyle(Color.cardSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .padding(.top, 9)
+                .padding(.top, size == .regular ? 9 : 5)
         }
     }
 }

@@ -17,6 +17,8 @@ public struct DockerClient: Sendable {
         
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         
         self.session = URLSession(
             configuration: configuration,
