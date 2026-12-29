@@ -16,29 +16,30 @@ struct ContainerDetailView: View {
         let style = StatusStyle(container)
 
         List {
-            VStack(alignment: .leading, spacing: 2) {
-                Label(style.title, systemImage: style.symbol)
-                    .font(.headline)
-                    .foregroundStyle(style.color)
-                Text(container.uptimeText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .listRowBackground(Color.clear)
+            StatusHeader(
+                title: style.title,
+                subtitle: container.uptimeText,
+                symbol: style.symbol,
+                color: style.color
+            )
 
+            if let project = container.project {
+                detail("Project", project)
+            }
             detail("Image", container.image)
 
             if !portLines.isEmpty {
                 detail("Ports", portLines.joined(separator: "\n"))
             }
-            if let project = container.project {
-                detail("Project", project)
-            }
             detail("Created", container.created.formatted(.relative(presentation: .named)))
-            detail("Full name", container.displayName)
+            if container.displayName != container.shortName {
+                detail("Full name", container.displayName)
+            }
             detail("ID", String(container.id.prefix(12)))
         }
         .navigationTitle(container.shortName)
+        .navigationBarTitleDisplayMode(.inline)
+        .containerBackground(style.color.gradient.opacity(0.4), for: .navigation)
     }
 
     private var portLines: [String] {
@@ -59,5 +60,7 @@ struct ContainerDetailView: View {
             Text(value)
                 .font(.footnote)
         }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }

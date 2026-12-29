@@ -56,7 +56,7 @@ final class ContainerListModel {
     }
 
     private func message(for error: Error) -> String {
-        if case DockerClientError.unauthorized = error { return "Wrong token" }
-        return error.localizedDescription
+        if error is MissingToken { return error.localizedDescription }
+        return ConnectionMessage.text(for: error)
     }
 }

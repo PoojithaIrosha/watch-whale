@@ -5,15 +5,22 @@
 //  Created by Poojitha Irosha on 2026-12-22.
 //
 
-import SwiftUI
 import DockerKit
+import SwiftUI
 
 struct ContentView: View {
-    var body: some View {
-        ContainerListView()
-    }
-}
+    let store: Result<EnvironmentStore, Error>
 
-#Preview {
-    ContentView()
+    var body: some View {
+        switch store {
+        case .success(let store):
+            EnvironmentListView(store: store)
+        case .failure(let error):
+            ContentUnavailableView(
+                "Can't open your environments",
+                systemImage: "exclamationmark.triangle",
+                description: Text(error.localizedDescription)
+            )
+        }
+    }
 }

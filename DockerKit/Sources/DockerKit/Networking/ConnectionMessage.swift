@@ -13,7 +13,7 @@ public enum ConnectionMessage {
         case DockerClientError.unauthorized:
             return "The token is wrong."
         case DockerClientError.unexpectedStatus(let code):
-            return "THe server answered with error \(code)."
+            return "The server answered with error \(code)."
         case let error as URLError:
             return text(for: error.code)
         default:
