@@ -27,7 +27,7 @@ struct ContainerRow: View {
                             .layoutPriority(1)
                     }
                 }
-                Text(style.isRoutine ? container.project ?? style.title : style.title)
+                Text(style.title)
                     .font(.system(size: detailSize))
                     .foregroundStyle(detailColor(for: style))
             }

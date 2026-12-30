@@ -147,17 +147,21 @@ struct ContainerListView: View {
                     .padding(.top, 12)
             }
 
-            ForEach(shown) { container in
-                NavigationLink {
-                    ContainerDetailView(
-                        container: container,
-                        model: model,
-                        lastSeen: oldResult
-                    )
-                } label: {
-                    ContainerRow(container: container)
+            ForEach(shown.groupedByProject()) { group in
+                ProjectHeader(group: group)
+
+                ForEach(group.containers) { container in
+                    NavigationLink {
+                        ContainerDetailView(
+                            container: container,
+                            model: model,
+                            lastSeen: oldResult
+                        )
+                    } label: {
+                        ContainerRow(container: container)
+                    }
+                    .buttonStyle(CardButtonStyle())
                 }
-                .buttonStyle(CardButtonStyle())
             }
 
             if oldResult == nil, let last = model.lastResult {
