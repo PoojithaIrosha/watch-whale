@@ -53,7 +53,7 @@ struct ContainerListView: View {
     private var containers: [Container]? {
         if case .loaded(let containers) = model.state { return containers }
         switch model.lastFailure {
-        case nil, .unreachable, .offline: return model.lastResult?.containers
+        case nil, .nameNotFound, .unreachable, .offline: return model.lastResult?.containers
         case .token, .other: return nil
         }
     }
@@ -101,6 +101,11 @@ struct ContainerListView: View {
     @ViewBuilder
     private var content: some View {
         if let containers {
+            if model.lastFailure == .nameNotFound {
+                Text("Can’t find this address")
+                    .font(.caption2)
+                    .foregroundStyle(Color.cardSecondary)
+            }
             if let oldResult { timeLine(oldResult) }
             list(of: containers)
                 .saturation(isOffline ? 0.5 : 1)
@@ -198,21 +203,19 @@ struct ContainerListView: View {
         _ message: String,
         _ reason: ContainerListModel.FailureReason
     ) -> some View {
-        VStack(spacing: 4) {
+        let status = EnvironmentStatus(model.state, kind: environment.kind)
+        let usesFooter = reason == .unreachable || reason == .nameNotFound
+
+        return VStack(spacing: 4) {
             Image(systemName: "wifi.slash")
                 .font(.title)
                 .foregroundStyle(Color.cardSecondary)
                 .accessibilityHidden(true)
-            Text("Can’t connect")
+            Text(status.line)
                 .font(.headline)
-            Text(
-                reason == .unreachable
-                    ? EnvironmentStatus(model.state, kind: environment.kind)
-                        .footer ?? message
-                    : message
-            )
-            .font(.footnote)
-            .foregroundStyle(Color.cardSecondary)
+            Text(usesFooter ? status.footer ?? message : message)
+                .font(.footnote)
+                .foregroundStyle(Color.cardSecondary)
             Button {
                 reload()
             } label: {

@@ -15,7 +15,7 @@ final class ContainerListModel {
     private(set) var lastResult: LastResult?
 
     enum FailureReason {
-        case token, unreachable, offline, other
+        case token, nameNotFound, unreachable, offline, other
     }
 
     enum LoadState {
@@ -139,8 +139,9 @@ final class ContainerListModel {
         if case DockerClientError.unauthorized = error { return .token }
         if error is MissingToken { return .token }
         switch (error as? URLError)?.code {
-        case .timedOut, .cannotConnectToHost, .networkConnectionLost,
-            .cannotFindHost, .dnsLookupFailed:
+        case .cannotFindHost, .dnsLookupFailed:
+            return .nameNotFound
+        case .timedOut, .cannotConnectToHost, .networkConnectionLost:
             return .unreachable
         case .notConnectedToInternet:
             return .offline

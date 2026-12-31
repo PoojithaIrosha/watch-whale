@@ -33,3 +33,15 @@ func shortensAge(status: String, expected: String) throws {
     #expect(try container("exited", "Exited (255) 3 months ago").exitCode == 255)
     #expect(try container("running", "Up 4 days").exitCode == nil)
 }
+
+@Test(arguments: [
+    ("Exited (0) 2 hours ago", false, false),
+    ("Exited (143) 2 hours ago", false, true),
+    ("Exited (1) 2 hours ago", true, false),
+    ("Exited (137) 2 hours ago", true, false),
+])
+func tellsStoppedFromFailed(status: String, needsAttention: Bool, wasStopped: Bool) throws {
+    let container = try container("exited", status)
+    #expect(container.needsAttention == needsAttention)
+    #expect(container.wasStopped == wasStopped)
+}

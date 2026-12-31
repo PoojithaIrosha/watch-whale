@@ -58,3 +58,11 @@ struct EnvironmentCardContent: View {
         state: .failed(msg: "", reason: .unreachable)
     )
 }
+
+#Preview("Can't find address") {
+    EnvironmentCardContent(
+        name: "Production",
+        kind: .remote,
+        state: .failed(msg: "", reason: .nameNotFound)
+    )
+}

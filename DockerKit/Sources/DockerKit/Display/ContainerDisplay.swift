@@ -28,8 +28,11 @@ extension Container {
         if health == .unhealthy { return true }
         switch state {
         case .dead, .restarting: return true
-        case .exited: return !status.hasPrefix("Exited (0)")
+        case .exited: return exitCode != 0 && !wasStopped
         default: return false
         }
     }
+
+    // 143 is 128 + 15 (SIGTERM), the signal that "docker stop" sends.
+    public var wasStopped: Bool { exitCode == 143 }
 }

@@ -31,6 +31,8 @@ struct StatusStyle {
         case (_, .exited) where container.needsAttention:
             let title = container.exitCode.map { "Exit code \($0)" } ?? "Stopped"
             self.init(title, "xmark.circle.fill", .statusProblem)
+        case (_, .exited) where container.wasStopped:
+            self.init("Stopped", "stop.circle.fill", .cardSecondary, isRoutine: true)
         case (_, .exited):
             self.init("Finished", "checkmark.circle.fill", .cardSecondary, isRoutine: true)
         case (_, .dead):

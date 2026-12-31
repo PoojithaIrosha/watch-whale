@@ -81,11 +81,16 @@ struct EnvironmentStatus {
 
         case .failed(_, let reason):
             number = nil
-            headline = "Can’t\nconnect"
+            headline = reason == .nameNotFound
+                ? "Can’t find\nthis address" : "Can’t\nconnect"
             footer = switch reason {
             case .token: "Check the token on iPhone"
             case .other: "Open to see why"
             case .offline: lastSeen ?? "Open to see why"
+            case .nameNotFound:
+                lastSeen
+                    ?? (kind == .local
+                        ? "Is your Mac awake?" : "Check it on your iPhone")
             case .unreachable:
                 lastSeen
                     ?? (kind == .local
