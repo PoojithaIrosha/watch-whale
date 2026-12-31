@@ -18,18 +18,20 @@ It connects over HTTPS to a small gateway that you run next to Docker, and it is
 
 ## Features
 
-- **Status at a glance.** The top of the list says "All good" or how many containers need attention.
-- **Problems first.** Containers that are unhealthy, dead, restarting, or that exited with an error are listed before everything else.
-- **Grouped by project.** The rest are grouped by Docker Compose project.
-- **Container details.** State, uptime, image, ports, project, creation time, full name and ID.
-- **Secure connection.** HTTPS only, with a bearer token and a pinned certificate authority (CA).
+- **Several environments.** Add your Mac and remote servers in the iPhone app. Each one gets its own card on the Watch, and you can search them by name.
+- **Status at a glance.** Each card says "all good" or how many containers need attention.
+- **Problems first.** The list opens on the containers that need attention: unhealthy, dead, restarting, or exited with an error. Containers that finished normally or were stopped with `docker stop` (exit code 143) are shown in grey.
+- **Grouped by project.** Containers are grouped by Docker Compose project.
+- **Stays up to date.** The status refreshes every 30 seconds while the app is open. When the server can't be reached, the Watch shows the last known status and when it was seen.
+- **Container details.** State, uptime, restarts, health checks, image, ports, project, creation time, full name and ID.
+- **Secure connection.** HTTPS only, with a bearer token kept in the Keychain. For a Mac on your network, the app also pins the gateway's certificate authority (CA).
 
 ## How it works
 
 ```mermaid
 flowchart LR
     Watch["Apple Watch app"] -->|"HTTPS + token"| Gateway["Caddy gateway :8443"]
-    Watch <-.->|"finds the Mac's address"| Phone["iPhone app"]
+    Watch <-.->|"environments, tokens and the Mac's address"| Phone["iPhone app"]
     subgraph Mac["Your Mac"]
         Gateway --> Proxy["docker-socket-proxy"]
         Proxy -->|"read-only"| Docker["Docker"]
@@ -37,7 +39,7 @@ flowchart LR
 ```
 
 - **Watch app:** fetches and shows the containers.
-- **iPhone app:** looks up your Mac's `.local` name on the Wi-Fi network and sends the address to the Watch.
+- **iPhone app:** where you add and edit environments. It sends them to the Watch, looks up your Mac's `.local` name on the Wi-Fi network and passes the address on.
 - **Caddy:** handles HTTPS and rejects requests that don't carry your token.
 - **docker-socket-proxy:** the only service that touches the Docker socket. It blocks all write requests.
 
@@ -45,7 +47,7 @@ flowchart LR
 
 - A Mac with Docker running
 - Xcode 27 or later (the project uses Swift 6.4)
-- A watchOS 26.6 or later simulator, or an Apple Watch paired with an iPhone on iOS 26.6 or later
+- An iPhone on iOS 26.6 or later paired with an Apple Watch on watchOS 26.6 or later, or a paired set of simulators
 
 ## Run it
 
@@ -127,11 +129,10 @@ docker compose up -d
 
 ### 2. Export the certificate
 
-Caddy creates its own CA the first time it starts. Export it in the format the app reads:
+Caddy creates its own CA the first time it starts. Export it so that you can add it in the iPhone app:
 
 ```bash
 docker compose cp gateway:/data/caddy/pki/authorities/local/root.crt local-ca.crt
-openssl x509 -in local-ca.crt -outform der -out local-ca.der
 ```
 
 Check that the gateway answers. This should print a list of containers as JSON:
@@ -142,57 +143,36 @@ curl --cacert local-ca.crt -H "Authorization: Bearer $GATEWAY_TOKEN" \
   "https://$GATEWAY_HOST:8443/containers/json"
 ```
 
-### 3. Configure the app
+### 3. Run the apps from Xcode
 
-Clone this repository, then replace `WatchWhale Watch App/Environment/local-ca.der` with your own `local-ca.der`.
+1. Clone this repository and open `WatchWhale.xcodeproj`.
+2. Run the **WatchWhale** scheme on the iPhone and the **WatchWhale Watch App** scheme on the paired Watch.
 
-Create `WatchWhale Watch App/Environment/DebugEnvironment.swift` with the host and token from your `.env` file:
-
-```swift
-#if DEBUG
-import DockerKit
-import Foundation
-
-enum DebugEnvironment {
-    static func make() throws -> DockerEnvironment {
-        guard let url = URL(string: "https://YOUR-MAC.local:8443"),
-              let caURL = Bundle.main.url(forResource: "local-ca", withExtension: "der") else {
-            throw URLError(.badURL)
-        }
-        return try DockerEnvironment(
-            name: "Local Mac",
-            url: url,
-            credential: .bearer(token: "YOUR_GATEWAY_TOKEN"),
-            trust: .pinned(certificate: try Data(contentsOf: caURL))
-        )
-    }
-}
-#endif
-```
-
-This file is in `.gitignore`, so your token stays out of the repository.
-
-### 4. Run it from Xcode
-
-1. Open `WatchWhale.xcodeproj`.
-2. Choose the **WatchWhale Watch App** scheme.
-3. Choose an Apple Watch simulator and press **Run** (⌘R).
-
-**To use a real Apple Watch:**
+**To use real devices:**
 
 1. In **Signing & Capabilities**, select your own team for the iPhone and Watch app targets. If Xcode asks for unique bundle identifiers, change both, and update the Watch target's companion app identifier (`WKCompanionAppBundleIdentifier`) to match the iPhone app.
 2. Connect the iPhone to the same Wi-Fi network as the Mac.
-3. Run the **WatchWhale** scheme on the iPhone and the **WatchWhale Watch App** scheme on the Watch.
-4. Open both apps and allow **Local Network** access on the iPhone. Keep the iPhone app open during the first connection.
+3. Allow **Local Network** access on the iPhone when it asks.
+
+### 4. Add your environment
+
+1. Copy `local-ca.crt` to the iPhone, for example with iCloud Drive, so that you can open it in Files.
+2. In WatchWhale on the iPhone, tap **+** and enter a name, your `GATEWAY_HOST` as the address, and your `GATEWAY_TOKEN` as the token.
+3. Tap **Import Certificate** and choose `local-ca.crt`.
+4. Tap **Test Connection**, then **Save**.
+5. Open WatchWhale on the Watch. Keep the iPhone app open the first time, so that the Watch can receive the environment and its token.
+
+An address that ends in `.local` is a Mac on your network. It uses port 8443 unless you enter another one, and it needs the certificate. Any other address is a remote server, which must have a certificate from a public authority. IP addresses aren't accepted.
 
 ## Troubleshooting
 
 | What you see | What to check |
 | --- | --- |
-| "Wrong token" | The token in `DebugEnvironment.swift` must match `GATEWAY_TOKEN` in `.env`. |
-| "Can't load" on the Watch | Check that the gateway is running (`docker compose ps`) and that `local-ca.der` came from this gateway. Deleting the `caddy_data` volume creates a new CA, so export it again. |
-| "Can't find your Mac" on the iPhone | Both devices must be on the same Wi-Fi network, and WatchWhale needs Local Network access in Settings. |
-| `Cannot find 'DebugEnvironment' in scope` | Create the file from step 3 and use the Debug configuration. Release builds don't work yet. |
+| "The token is wrong." or "Check the token on iPhone" | The token of the environment must match `GATEWAY_TOKEN` in `.env`. |
+| "Open WatchWhale on your iPhone to send the token." | The Watch has the environment but not its token yet. Open the iPhone app and keep it open near the Watch. |
+| "Can't find this address" on the Watch | The server's name couldn't be looked up. Check the spelling of the address on the iPhone. For a Mac, check that it is awake and on the same Wi-Fi network, and that WatchWhale has Local Network access in the iPhone's Settings. |
+| "Can't connect" on the Watch | Open the environment to see the reason. If it asks about the gateway, check that it is running (`docker compose ps`). |
+| "The certificate doesn't match this server." | Import the `local-ca.crt` of this gateway. Deleting the `caddy_data` volume creates a new CA, so export it again. |
 
 ## Tests
 
@@ -203,9 +183,11 @@ cd DockerKit
 swift test
 ```
 
-The live gateway tests are skipped unless `GATEWAY_TOKEN` is set. To run them, copy your `local-ca.der` into `DockerKit/Tests/DockerKitTests/Resources`, then:
+The live gateway tests are skipped unless `GATEWAY_TOKEN` is set. To run them, convert your certificate into the test resources, then pass your host and token:
 
 ```bash
+openssl x509 -in ~/watchwhale-gateway/local-ca.crt -outform der \
+  -out Tests/DockerKitTests/Resources/local-ca.der
 GATEWAY_HOST=your-mac.local GATEWAY_TOKEN=your-token swift test
 ```
 
@@ -225,12 +207,10 @@ docs/images/            README images
 
 ## Current limits
 
-- One Docker host, set in code
 - Bearer token sign-in only
-- Debug builds only
 - Read-only
 
-Planned next: several environments that you add in the app, more ways to sign in, and starting, stopping and restarting containers.
+Planned next: more ways to sign in, and starting, stopping and restarting containers.
 
 ---
 
